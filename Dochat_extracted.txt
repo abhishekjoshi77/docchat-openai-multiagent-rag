@@ -1,0 +1,719 @@
+
+===== PAGE 1 =====
+DocChat: Build a Multi-Agent RAG System
+Estimated time needed: 60 minutes
+Welcome to DocChat!
+Have you ever struggled to extract precise information from long, complex documents? Whether it's a research paper, legal contract, technicalreport, or environmental study, ﬁnding the exact details you need can feel overwhelming.
+That's where DocChat comes in—a multi-agent RAG tool designed to help you ask questions about your documents and receive fact-checked,hallucination-free answers.
+Sure, you could use ChatGPT or DeepSeek to accomplish this task, but when dealing with long documents containing multiple tables, images,and dense text, these models struggle with retrieval and are prone to hallucinations.
+They often misinterpret tables, overlook key data hidden in footnotes, or even fabricate citations, as demonstrated below. The problem? Thesemodels lack document-aware reasoning and don't verify their responses against structured sources.
+That's why DocChat takes a different approach. Instead of relying on a single LLM, it combines multiple AI agents, each with a speciﬁc role:
+A Hybrid Retriever that intelligently combines BM25 keyword search and vector embeddings to retrieve the most relevant passagesA Research Agent that analyzes the retrieved content and generates an initial responseA Veriﬁcation Agent that cross-checks the response against the original document to detect hallucinations and ﬂag unsupported claimsA Self-Correction Mechanism that re-runs the research step if any contradictions or unsupported statements are found
+This multi-step, veriﬁcation-driven approach ensures that DocChat provides precise, document-grounded answers, even for complex and long-form documents that general-purpose chatbots struggle with. Whether you need to extract speciﬁc data points, summarize sections, comparemultiple reports, or analyze tables, DocChat is built to help you navigate your documents with conﬁdence.
+What you'll learn
+In this 60-minute hands-on journey, you'll learn how to:
+Build and deploy a multi-agent RAG (retrieval-augmented generation) system that intelligently retrieves, analyzes, and veriﬁesinformation from complex documentsIntegrate hybrid retrieval techniques using BM25 and vector search to improve document understanding and relevanceImplement a veriﬁcation pipeline that detects hallucinations and ensures factual accuracy in AI-generated responsesCreate an intuitive user interface with Gradio, making your document analysis tool accessible to anyone
+By the end, you won't just have a working project—you'll have a powerful multi-agent RAG system that outperforms traditional chatbots onlong, structured documents.
+If you're eager to see how generative AI, multi-agent systems, and RAG pipelines can be combined to tackle real-world information retrievalchallenges, this project is for you! Let's explore how it works—and why single-model chatbots fail where DocChat excels.
+A quick look at DocChat
+What does the DocChat app do?
+With DocChat, you can:
+Upload and analyze long documents (PDFs, Word ﬁles, text reports) with easeAsk questions about the content and get precise, source-backed answersExtract speciﬁc details from structured documents, even those with tables, ﬁgures, and dense textAvoid AI hallucinations—every response goes through a veriﬁcation step to ensure factual correctnessReceive an alert when your question is irrelevant to the uploaded documents—so you know when the AI cannot conﬁdently answer basedon the provided sourcesRetrieve accurate answers even when multiple documents are uploaded—DocChat intelligently ﬁnds the right document to reference
+2/23/26, 6:45 PM about:blank
+about:blank 1/26
+
+
+===== PAGE 2 =====
+In the demo video above, DocChat was tested with two documents. The ﬁrst is the Google 2024 Environmental Report, a large documentspanning 86 pages with numerous images and tables. The second is the DeepSeek-R1 Technical Report, which, while not as extensive as the ﬁrst,still contains a signiﬁcant number of diagrams and tables.
+As demonstrated, DocChat accurately retrieves relevant answers from both documents. Below, you can see the extracted portions containing thecorrect information. You can also check these documents out yourselves to verify the information.
+Singapore 2nd Facility PUE
+Asia Paciﬁc CFE
+Meanwhile, DeepSeek and ChatGPT fail to retrieve the correct information from these documents.
+DeepSeek cannot read entire documents, and therefore cannot retrieve the answer
+2/23/26, 6:45 PM about:blank
+about:blank 2/26
+
+
+===== PAGE 3 =====
+Meanwhile, ChatGPT simply hallucinated the numbers.
+This demonstrates that DocChat excels at reading uploaded documents and providing accurate answers about their content, outperforming bothChatGPT-4o and DeepSeek R1 in document comprehension.
+The next section will walk you through:
+How Hybrid Retrieval ensures that the right information is selected, even across multiple documentsHow the Multi-Agent System via LangGraph prevents hallucinations through fact veriﬁcationHow the Self-Correction Mechanism iteratively improves answers when contradictions are found
+Let's break down how DocChat works under the hood.
+Tips for the best experience - Read-only
+Keep the following tips handy and refer to them at any point of confusion throughout the tutorial. Do not worry if they seem irrelevantnow. We will go through everything step by step later.
+Note: this page is read-only, aiming to teach you how to navigate CloudIDE environment. Do NOT run any code on this page.
+You can choose to follow the quick version of building and running the application on the next page if you are in a hurry or you are tooexcited to test the ﬁnal result
+Whenever you make changes to a ﬁle, be sure to save your work
+At any point throughout the project, if you are lost, click the Table of Contents icon on the top-left of the page and navigate to yourdesired content
+At the end of each section, you will be given the fully updated script for that part. And at the end of the project, you will be prompted topull the complete codebase of the project as well
+Cloud IDE automatically saves any changes you make to your ﬁles immediately. You can also save from the toolbar
+For running the application, always ensure that app.py is running in the background before opening the Web Application
+2/23/26, 6:45 PM about:blank
+about:blank 3/26
+
+
+===== PAGE 4 =====
+You can run a code block by clicking the >_ on the bottom-right
+python app.py
+          
+                                                                                                
+        
+Always ensure that your current directory is /home/project/docchat. If you are not in the docchat folder, certain code ﬁles may fail torun. Use the cd command to navigate to the correct location
+Make sure you are accessing the application through port 5000. Clicking the purple Web Application button will run the app through port5000 automatically
+Web Application
+If you get an error about not being able to access another port (e.g., 8888), just refresh the app by clicking the small refresh icon. In caseof other errors related to the server, simply refresh the page as well.
+To stop execution of app.py, in addition to closing the application tab, press Ctrl+C in the terminal
+If you encounter an error running the application or after you enter your desired keyword, try refreshing the app using the button on the topof the application's page. You can try inputting a different query as well
+Typically, using the models provided by Watsonx.ai would require Watsonx credentials, including an API key and a project ID. However,in this lab, these credentials are not needed
+One of the agents uses the Granite 3.1 model, which at the time of writing this lab is unstable and may experience delays in generatingresponses. If the app takes more than 2-3 minutes to produce an output, press Ctrl + C in the terminal to terminate the process and restartthe app.
+Quick version: Run the ﬁnal app
+In less than 10 minutes, you can have a functioning app only by following this page's instructions!
+Disclaimer: Ignore this page and skip to the next page for the step-by-step tutorial. Follow this page ONLY if youwant to get the ﬁnal application up and running without getting into the learning material.
+First, set up the DocChat application in your development environment. By the end of this step, you'll have the ﬁnal application running andready to explore.
+Step 1: Clone the project's GitHub repository
+To begin, clone the DocChat application repository from GitHub. This repository contains all the source code you'll be working with throughoutthis project.
+Run the following command in the terminal to clone the repository by clicking the run button >_:
+git clone --no-checkout https://github.com/ibm-developer-skills-network/zzpwx-docchat.git docchatcd docchatgit checkout 2-final
+          
+                                                                                                
+        
+Next, set up a virtual environment to install the dependencies.
+Step 2: Set up a Python virtual environment
+2/23/26, 6:45 PM about:blank
+about:blank 4/26
+
+
+===== PAGE 5 =====
+Initialize a new Python virtual environment to keep required library versions tidy. You can run the snippet directly by clicking the run button >_.
+python3.11 -m venv venvsource venv/bin/activate
+          
+                                                                                                
+        
+Step 3: Install the required libraries
+With your virtual environment activated, install all the required libraries via >_. Approximately it will take 3-5 minutes to install all the requiredlibraries. Feel free to go grab a coffee while you wait!
+The following command installs the key libraries that power DocChat:
+docling – Handles document processing, chunking, and structured data extractionlanggraph – Enables the multi-agent workﬂow, allowing different AI agents to collaborate efﬁcientlychromadb – Provides fast, efﬁcient vector search, ensuring accurate document retrievallangchain (RAG) – Facilitates retrieval-augmented generation, integrating retrieval strategies with LLM-based reasoninggradio - Builds the user-friendly web interfaceibm_watsonx_ai - Interacts with WatsonX models
+pip install -r requirements.txt
+          
+                                                                                                
+        
+Step 4: Run the Gradio app in the terminal
+python app.py
+          
+                                                                                                
+        
+Note: After it runs successfully, you will see a message similar to the following example in the terminal:
+Step 5: Congrats! You can now launch the web application
+Since the web application is hosted locally on port 5000, click the following button to view the application you've developed.
+Web Application
+Note: If this "Web Application" button does not work, follow the following picture instructions to launch the application.
+Once you launch your application, a window opens, and you should be able to see the application view similar to the following example:
+Upload a document and test out the application! After you press the Submit button, it takes around 1-2 minutes for the app (our multi-agentsystem) to analyze the uploaded document and provide output. If the application fails, refresh it and try again.
+2/23/26, 6:45 PM about:blank
+about:blank 5/26
+
+
+===== PAGE 6 =====
+To stop execution of app.py, in addition to closing the application tab, press Ctrl+C in the terminal.
+Step 6: You have completed the project!
+Congratulations on successfully building your DocChat application! You now have two options: continue with the rest of this tutorial to divedeeper into the codebase and enhance your understanding, or stop here if you're satisﬁed with your progress. The choice is yours!
+Setting up your development environment
+Before you dive into development, set up your project environment in the Cloud IDE. This environment is based on Ubuntu 22.04 and providesall the tools you need to build your AI-driven Flask application.
+Note: If you completed the previous Quick version, run the following command in your terminal before proceedingwith the rest of the instructions. If not, you can safely disregard this note.
+cd ..rm -rf docchatdeactivate
+          
+                                                                                                
+        
+Step 1: Create your project directory
+1. Open the terminal in Cloud IDE and run the following:
+git clone --no-checkout https://github.com/ibm-developer-skills-network/zzpwx-docchat.git docchatcd docchatgit checkout 1-start
+          
+                                                                                                
+        
+Once you are all set up, select File Explorer and then the docchat folder. You should have all the ﬁles structured as below.
+2. Next, set up a virtual environment for the project and install the required libraries.
+Note you can run the snippet directly by clicking the run button >_. It will take 3-5 minutes to install all the required libraries. Feel free to gograb a coffee while you wait!
+The following command installs the key libraries that power DocChat:
+docling – Handles document processing, chunking, and structured data extractionlanggraph – Enables the multi-agent workﬂow, allowing different AI agents to collaborate efﬁcientlychromadb – Provides fast, efﬁcient vector search, ensuring accurate document retrievallangchain (RAG) – Facilitates retrieval-augmented generation, integrating retrieval strategies with LLM-based reasoninggradio - Builds the user-friendly web interfaceibm_watsonx_ai - Interacts with WatsonX models
+python3.11 -m venv venvsource venv/bin/activate # activate venvpip install -r requirements.txt
+          
+            
+2/23/26, 6:45 PM about:blank
+about:blank 6/26
+
+
+===== PAGE 7 =====
+                                                                                    
+        
+Now that your environment is set up, you're ready to start building your DocChat!
+Understand why multi-agent RAG is used
+A Naïve RAG (Retrieval-Augmented Generation) pipeline is often insufﬁcient for handling long, structured documents due to severallimitations:
+Limited query understanding: Naïve RAG processes queries at a single level, failing to break down complex questions into multiplereasoning steps. This results in shallow or incomplete answers when dealing with multi-faceted queries.
+No hallucination detection or error handling: Traditional RAG pipelines lack a veriﬁcation step. This means that if a response containshallucinated or incorrect information, there's no mechanism to detect, correct, or reﬁne the output.
+Inability to handle out-of-scope queries: Without a proper scope-checking mechanism, Naïve RAG may attempt to generate answerseven when no relevant information exists, leading to misleading or fabricated responses.
+Inefﬁcient multi-document retrieval: When multiple documents are uploaded, a Naïve RAG system might retrieve irrelevant orsuboptimal passages, failing to select the most relevant content dynamically.
+To overcome these challenges, DocChat implements a multi-agent RAG research system, which introduces intelligent agents to enhanceretrieval, reasoning, and veriﬁcation.
+How multi-agent RAG solves these issues
+Scope checking & routing
+A Scope-Checking Agent ﬁrst determines whether the user's question is relevant to the uploaded documents. If the query is out of scope,DocChat explicitly informs the user instead of generating hallucinated responses.
+Dynamic multi-step query processing
+For complex queries, an Agent Workﬂow ensures that the question is broken into smaller sub-steps, retrieving the necessary informationbefore synthesizing a complete response.For example, if a question requires comparing two sections of a document, an agent-based approach recognizes this need, retrieves bothparts separately, and constructs a comparative analysis in the ﬁnal answer.
+Hybrid retrieval for multi-document contexts
+When multiple documents are uploaded, the Hybrid Retriever (BM25 + Vector Search) ensures that the most relevant document(s) are selecteddynamically, improving accuracy over traditional retrieval pipelines.
+Fact veriﬁcation & self-correction
+After an initial response is generated, a Veriﬁcation Agent cross-checks the output against the retrieved documents.If any contradictions or unsupported claims are found, the Self-Correction Mechanism reﬁnes the answer before presenting it to the user.
+Shared global state for context awareness
+The Agent Workﬂow maintains a shared state, allowing each step (retrieval, reasoning, veriﬁcation) to reference previous interactions andreﬁne responses dynamically.This enables context-aware follow-up questions, ensuring that users can reﬁne their queries without losing track of previous answers.
+Project overview
+Below is a breakdown of DocChat's workﬂow
+1 - User query processing & relevance analysis
+The system starts when a user submits a question about their uploaded document(s)Before retrieving any data, DocChat ﬁrst analyzes query relevance to determine if the question is within the scope of the uploaded content
+2/23/26, 6:45 PM about:blank
+about:blank 7/26
+
+
+===== PAGE 8 =====
+2 - Routing & query categorization
+The query is routed through an intelligent agent that decides whether the system can answer it using the document(s):In scope: Proceed with document retrieval and response generation.Not in scope: Inform the user that the question cannot be answered based on the provided documents, preventing hallucinations.
+3 - Multi-agent research & document retrieval
+If the query is relevant, DocChat retrieves relevant document sections from a hybrid search system:Docling converts the document into a structured Markdown format for better chunkingLangChain splits the document into logical chunks based on headers and stores them in ChromaDB (a vector store)The retrieval module searches for the most contextually relevant document chunks using BM25 and vector search
+4 - Answer generation & veriﬁcation loop
+Conduct research:
+The research agent generates an initial answer based on retrieved contentA sub-process starts where queries are dynamically generated for more precise retrieval
+Veriﬁcation process:
+The veriﬁcation agent cross-checks the generated response against the retrieved contentIf the response is fully supported, the system ﬁnalizes and returns the answerIf veriﬁcation fails (e.g., hallucinations, unsupported claims), the system re-runs the research step until a veriﬁable response is found
+5 - Response ﬁnalization
+After veriﬁcation is complete, DocChat returns the ﬁnal response to the userThe workﬂow ensures that each answer is sourced directly from the provided document(s), preventing fabrication or unreliable outputs
+In the next step, start by building the vector database.
+Build vector database
+1. Document parsing with Docling
+Processing PDFs with complex structures, tables, and intricate layouts requires careful selection of a reliable document parsing tool. Manylibraries struggle with accuracy when dealing with nested tables, multi-column formats, or scanned PDFs, often resulting in misaligned text,missing data, or broken layouts.
+To overcome these challenges, DocChat leverages Docling—an open-source document processing library designed for high-precision parsingand structured data extraction.
+Why Docling?
+Accurate table & layout parsing: Recognizes complex table structures, reading sequences, and multi-column layoutsMulti-format support: Reads and exports documents in Markdown, JSON, PDF, DOCX, PPTX, XLSX, HTML, AsciiDoc, and imagesOCR for scanned PDFs: Extracts text from scanned documents using optical character recognition (OCR)Seamless integration with LangChain: Enables structured chunking for better retrieval and vector search in ChromaDB
+To showcase Docling's superiority over LangChain in handling complex PDFs, we compare both tools on two types of scanned PDF documents:one saved as an image ﬁle and another saved as a standard PDF.
+Click the button below to inspect the ﬁle test1.py
+Open test1.py in IDE
+This script compares Docling and LangChain in parsing text from PDF documents. It processes PDFs using both approaches and prints theextracted content for evaluation.
+The Docling approach
+Uses DocumentConverter to extract structured contentConverts the PDF into Markdown formatSplits the extracted content based on headers using MarkdownHeaderTextSplitterPrints the full extracted sections for review
+LangChain approach
+Uses PyPDFLoader to load the documentExtracts raw text from each PDF pagePrints the entire extracted text
+2/23/26, 6:45 PM about:blank
+about:blank 8/26
+
+
+===== PAGE 9 =====
+Execute the code below to run the script.
+python test/test1.py
+          
+                                                                                                
+        
+After a few minutes, you should see this output in the terminal:
+As demonstrated in the results, Docling successfully extracts text from both scanned ﬁle versions, whether saved as an image or as a PDF. Incontrast, LangChain's built-in PyPDFLoader fails to extract text from both cases, highlighting a major limitation.
+This occurs because PyPDFLoader is designed for digitally generated PDFs that contain embedded text, rather than scanned documents wherethe text is essentially an image. Since LangChain does not have built-in OCR (Optical Character Recognition) capabilities, it cannot processPDFs that contain scanned images of text, making it ineffective for handling historical documents, academic papers, or other non-digitallygenerated content.
+On the other hand, Docling is equipped to handle both structured and unstructured PDFs, including scanned documents, making it a far moreversatile and reliable tool for text extraction in complex scenarios. This demonstrates Docling's advantage in working with real-world PDFs,where many documents are scanned rather than digitally created.
+2. Building a vector database with ChromaDB
+Once documents have been parsed and structured using Docling, the next step is to efﬁciently store and retrieve relevant document chunks. Thisis where ChromaDB comes into play—a high-performance vector database optimized for fast and accurate similarity search.
+What is Chroma DB?
+Chroma DB is an open-source vector database optimized for fast and scalable similarity search. It enables efﬁcient storage, retrieval, and rankingof document embeddings, making it a key component of RAG workﬂows.
+Why ChromaDB?
+Blazing-fast vector search: Finds the most relevant document chunks in milliseconds
+2/23/26, 6:45 PM about:blank
+about:blank 9/26
+
+
+===== PAGE 10 =====
+Persistent storage: Keeps embeddings saved for reuse across sessionsSeamless LangChain integration: Works natively with LangChain for retrieval-augmented generation (RAG)Scalable and lightweight: Handles millions of embeddings efﬁciently without complex infrastructure
+Click the button below to open the file_handler.py ﬁle, where Docling is used to process uploaded documents.
+Open file_handler.py in IDE
+Then, click the solution below and copy-paste the code into file_handler.py
+Click for the solution
+Overview
+The DocumentProcessor class is responsible for handling document parsing, caching, and chunking. It ensures efﬁcient processing by:
+Validating ﬁle sizes before processingUsing caching to avoid redundant processing of previously uploaded ﬁlesExtracting structured content from documents using DoclingSplitting text into chunks using MarkdownHeaderTextSplitter for better retrieval in vector databases
+Function breakdown
+__init__(self)
+Initializes the document processor with:A predeﬁned header structure for Markdown-based chunkingA cache directory for storing processed document chunksEnsures that the cache directory exists
+validate_files(self, files: List) -> None
+Purpose: Ensures that the total size of uploaded ﬁles does not exceed a predeﬁned limitHow it works:Computes the total size of all uploaded ﬁlesCompares the total size against constants.MAX_TOTAL_SIZERaises a ValueError if the limit is exceeded
+process(self, files: List) -> List
+Purpose: Handles the entire document processing pipeline, including caching and deduplicationHow it works:Validates the uploaded ﬁlesGenerates a hash of each ﬁle’s content to check if it has been processed beforeIf cached, loads the data from cacheIf not cached, processes the ﬁle using _process_file() and stores the results in cacheEnsures that no duplicate chunks are stored across multiple ﬁles
+_process_file(self, file) -> List
+Purpose: Converts the document into Markdown and splits it into structured text chunksHow it works:Skips unsupported ﬁle types (only processes .pdf, .docx, .txt, and .md)Uses Docling's DocumentConverter to convert the ﬁle to Markdown.Splits the extracted Markdown text using MarkdownHeaderTextSplitter.
+_generate_hash(self, content: bytes) -> str
+Purpose: Generates a unique SHA-256 hash from document contentUse case: Helps in detecting duplicate ﬁles and chunks.
+_save_to_cache(self, chunks: List, cache_path: Path)
+Purpose: Saves the processed document chunks in a pickle ﬁle for future useHow it works:Stores the chunks along with a timestamp for expiration checking
+_load_from_cache(self, cache_path: Path) -> List
+2/23/26, 6:45 PM about:blank
+about:blank 10/26
+
+
+===== PAGE 11 =====
+Purpose: Loads cached document chunks from a previously processed ﬁleHow it works:Opens the cached pickle ﬁle and extracts stored document chunks
+_is_cache_valid(self, cache_path: Path) -> bool
+Purpose: Checks if the cached ﬁle is still valid (not expired)How it works:Compares the modiﬁcation timestamp of the cached ﬁle against the CACHE_EXPIRE_DAYS setting.If the ﬁle is older than the expiration threshold, it is considered invalid.
+Quick function recap
+Function Purpose
+__init__() Initializes cache directory and header settings.
+validate_files(files: List) Ensures that uploaded ﬁles do not exceed the size limit.
+process(files: List) -> List Handles document processing, caching, and deduplication.
+_process_file(file) -> List Converts a document into Markdown and splits it into chunks.
+_generate_hash(content: bytes) -> strCreates a unique hash of ﬁle content.
+_save_to_cache(chunks: List, cache_path: Path)Saves processed document chunks to cache.
+_load_from_cache(cache_path: Path) -> ListLoads cached document chunks if available.
+_is_cache_valid(cache_path: Path) -> boolChecks if a cached ﬁle is still valid.
+Summary
+The DocumentProcessor class ensures efﬁcient document parsing and retrieval by leveraging:
+Docling for structured content extractionChromaDB-compatible chunking for vector searchA caching system to avoid redundant processing
+By using this approach, DocChat can efﬁciently retrieve relevant document chunks, making AI-powered retrieval-augmented generation (RAG)more scalable.
+LangGraph multi-agent system structure
+Understanding LangGraph: a multi-agent orchestration framework
+1. What is agentic AI?
+Agentic AI describes a system or program that can independently execute tasks for a user or another system. It autonomously designs workﬂows,utilizes available tools, makes decisions, takes actions, solves complex problems, and interacts with external environments, extending itscapabilities beyond the data used to train its machine learning (ML) models.
+2. What is a multi-agent system (MAS)?
+A multi-agent system (MAS) is composed of multiple artiﬁcial intelligence (AI) agents collaborating to carry out tasks for a user or anothersystem.
+3. Key relationship between agentic AI and MAS
+CharacteristicAgentic AI Multi-agent systems (MAS)
+Autonomy Central focus—autonomous task executionMay include agents with varying levels of autonomy
+InteractionLimited to tools, systems, or environmentsKey focus—agents interact, communicate, and coordinate
+Scope Individual agent Multiple agents in a shared system
+2/23/26, 6:45 PM about:blank
+about:blank 11/26
+
+
+===== PAGE 12 =====
+CharacteristicAgentic AI Multi-agent systems (MAS)
+DependencyAgentic AI can exist independentlyMAS may involve agentic AI but doesn't require it
+4. What is LangGraph?
+LangGraph is an open-source Python framework designed for multi-agent workﬂows in AI applications. It extends LangChain by enablinggraph-based state management, making it easier to coordinate multiple AI agents in structured workﬂows.
+LangGraph is particularly useful in RAG and multi-step reasoning, where multiple agents collaborate to reﬁne, verify, and improve responsesdynamically.
+Key features of LangGraph
+Graph-based execution: Workﬂows are deﬁned as state machines, allowing structured decision-makingMulti-agent coordination: Easily integrates multiple agents, each responsible for a speciﬁc taskDynamic state management: Maintains memory and enables iterative reﬁnement of AI-generated responsesSupports loops & conditionals: Workﬂows can adapt based on real-time decisions
+5. How does LangGraph work?
+LangGraph operates on the principle of stateful workﬂows, where each step in the process is deﬁned as a node in a directed graph. The edgesdeﬁne transitions between nodes based on logic.
+A LangGraph workﬂow consists of:
+Nodes: They represent individual processing steps (for example, research, veriﬁcation).Edges: They deﬁne the ﬂow of execution (for example, go to veriﬁcation after research).State objects: They store data passed between agents.Conditional transitions →  Allow decision-making between nodes.
+6. Graph structure for this project
+The AgentWorkﬂow class constructs the multi-agent system using LangGraph's StateGraph, ensuring a structured approach to informationretrieval and veriﬁcation.
+Workﬂow breakdown
+1. Check relevance – The RelevanceChecker determines if the query can be answered based on the retrieved documents.
+If relevant →  Proceed to researchIf irrelevant →  Terminate workﬂow
+2. Research step – The ResearchAgent generates a draft answer using relevant documents.
+3. Veriﬁcation step – The VeriﬁcationAgent assesses the draft answer for accuracy and relevance.
+4. Decision making – Based on veriﬁcation:
+If the answer lacks support →  Re-research and reﬁneIf veriﬁed →  End workﬂow
+LangGraph implementation
+Click the button below to open the workflow.py ﬁle.
+Open workflow.py in IDE
+Then, click the solution below and copy-paste the code into workflow.py
+Click for the solution
+In the code, the StateGraph deﬁnes the workﬂow structure:
+Nodes represent different stages (check_relevance, research, verify).Edges deﬁne transitions based on conditions.
+workflow = StateGraph(AgentState)# Define workflow nodesworkflow.add_node("check_relevance", self._check_relevance_step)
+2/23/26, 6:45 PM about:blank
+about:blank 12/26
+
+
+===== PAGE 13 =====
+workflow.add_node("research", self._research_step)workflow.add_node("verify", self._verification_step)# Set entry pointworkflow.set_entry_point("check_relevance")# Define conditional transitionsworkflow.add_conditional_edges(    "check_relevance",    self._decide_after_relevance_check,    {        "relevant": "research",        "irrelevant": END    })workflow.add_edge("research", "verify")workflow.add_conditional_edges(    "verify",    self._decide_next_step,    {        "re_research": "research",        "end": END    })
+          
+                                                          
+        
+You can check other ﬁles in agents/ folder to see how each agent is implemented.
+Click the button below to open relevance_checker.py:
+Open relevance_checker.py in IDE
+Then, click the solution below and copy-paste the code into relevance_checker.py
+Click for the solution
+Relevance checker: ensuring query-document alignment
+The RelevanceChecker is responsible for determining whether retrieved documents contain relevant information to answer a given question. Ituses an ensemble retriever to fetch document chunks and then leverages IBM watsonX AI for classiﬁcation. The goal is to categorize relevanceinto three possible labels:
+"CAN_ANSWER" – The documents provide sufﬁcient information for a full answer."PARTIAL" – The documents mention the topic but lack complete details."NO_MATCH" – The documents do not discuss the question at all.
+This classiﬁcation helps ﬁlter out irrelevant queries, ensuring that further processing is only performed on useful data.
+How it works
+1. Retrieving relevant documents
+The check() method ﬁrst retrieves document chunks from an ensemble retriever:
+top_docs = retriever.invoke(question)if not top_docs:    return "NO_MATCH"
+          
+                                                          
+        
+If no documents are retrieved, it immediately classiﬁes the query as "NO_MATCH".
+2. Constructing the LLM prompt
+2/23/26, 6:45 PM about:blank
+about:blank 13/26
+
+
+===== PAGE 14 =====
+If relevant documents are found, the system concatenates the top-k document chunks into a single string:
+document_content = "\n\n".join(doc.page_content for doc in top_docs[:k])
+          
+                                                          
+        
+Then, it generates a prompt for the watsonX AI model:
+prompt = f"""You are an AI relevance checker between a user's question and provided document content.**Instructions:**- Classify how well the document content addresses the user's question.- Respond with only one of the following labels: CAN_ANSWER, PARTIAL, NO_MATCH....**Question:** {question}**Passages:** {document_content}..."""
+          
+                                                          
+        
+The prompt clearly instructs the AI model to strictly return one of the three labels.The AI considers both explicit answers and partial mentions before making a decision.
+3. Running the classiﬁcation model
+The ModelInference API is used to query IBM watsonX AI:
+response = self.model.chat(    messages=[        {            "role": "user",            "content": prompt        }    ])
+          
+                                                          
+        
+The LLM processes the question and passages to determine relevance.If an error occurs (e.g., API failure), the function defaults to "NO_MATCH" to prevent crashes.
+4. Extracting and validating the LLM response
+Once the AI returns a classiﬁcation:
+llm_response = response['choices'][0]['message']['content'].strip().upper()
+          
+                                                          
+        
+The function ensures that the response is one of the three valid labels:
+2/23/26, 6:45 PM about:blank
+about:blank 14/26
+
+
+===== PAGE 15 =====
+valid_labels = {"CAN_ANSWER", "PARTIAL", "NO_MATCH"}if llm_response not in valid_labels:    classification = "NO_MATCH"else:    classification = llm_response
+          
+                                                          
+        
+If the model returns unexpected text, the function forces "NO_MATCH" to maintain consistency.
+Research agent: generating initial responses using document context
+Click the button below to open research_agent.py:
+Open research_agent.py in IDE
+Then, click the solution below and copy-paste the code into research_agent.py
+Click for the solution
+The ResearchAgent is responsible for generating an initial draft answer using retrieved documents. It interacts with IBM watsonX AI tosynthesize responses based on relevant content. This step is crucial in the RAG pipeline, ensuring that AI-generated answers are grounded in theprovided data.
+Key functions of the research agent
+Context-aware answer generation: Produces fact-based responses using retrieved documentsStructured prompting: Ensures that the AI model adheres to precise instructions for accurate outputsResponse sanitization: Cleans and formats LLM responses for better readability
+How it works
+1. Initializing the model
+The ResearchAgent is initialized with IBM watsonX ModelInference, speciﬁcally using the llama-3-2-90b-vision-instruct model:
+self.model = ModelInference(    model_id="meta-llama/llama-3-2-90b-vision-instruct",     credentials=credentials,    project_id="skills-network",    params={        "max_tokens": 300,    # Controls response length        "temperature": 0.3    # Low randomness for consistent answers    })
+          
+                                                          
+        
+The temperature parameter controls the model's creativity.Max tokens deﬁne how long the generated response can be.
+2. Constructing a prompt for the LLM
+The agent generates a structured prompt to ensure fact-based and context-aware responses:
+def generate_prompt(self, question: str, context: str) -> str:    prompt = f"""    You are an AI assistant designed to provide precise and factual answers based on the given context.    **Instructions:**    - Answer the following question using only the provided context.    - Be clear, concise, and factual.    - Return as much information as you can get from the context.    
+2/23/26, 6:45 PM about:blank
+about:blank 15/26
+
+
+===== PAGE 16 =====
+    **Question:** {question}    **Context:**    {context}    **Provide your answer below:**    """    return prompt
+          
+                                                          
+        
+The AI must rely solely on the retrieved documents (no hallucinations).It is explicitly instructed to return as much information as possible while staying factual.
+3. Generating a response
+The agent aggregates relevant document content before sending it to the AI:
+context = "\n\n".join([doc.page_content for doc in documents])prompt = self.generate_prompt(question, context)
+          
+                                                          
+        
+Combines multiple document excerpts into a single context blockPrepares a query tailored for the WatsonX AI model
+The LLM is then queried:
+response = self.model.chat(    messages=[        {            "role": "user",            "content": prompt        }    ])
+          
+                                                          
+        
+The AI model processes the question + context to generate an informed response.
+4. Extracting and cleaning the LLM response
+The raw response from the LLM is extracted:
+llm_response = response['choices'][0]['message']['content'].strip()
+          
+                                                          
+        
+If the response is unexpected or malformed, the function returns a fallback message:
+if not llm_response:    draft_answer = "I cannot answer this question based on the provided documents."
+2/23/26, 6:45 PM about:blank
+about:blank 16/26
+
+
+===== PAGE 17 =====
+          
+                                                          
+        
+Finally, the response is sanitized for readability:
+def sanitize_response(self, response_text: str) -> str:    return response_text.strip()
+          
+                                                          
+        
+The ﬁnal output includes both:
+The generated draft answerThe context used for generation
+return {    "draft_answer": draft_answer,    "context_used": context}
+          
+                                                          
+        
+Veriﬁcation agent: ensuring answer accuracy and relevance
+Click the button below to open verification_agent.py:
+Open verification_agent.py in IDE
+Then, click the solution below and copy-paste the code into verification_agent.py
+Click for the solution
+The VerificationAgent is responsible for fact-checking and validating generated answers using the retrieved documents. This agent ensuresthat the AI-generated response is:
+1. Supported by factual evidence from the documents2. Free from contradictions or misinformation3. Relevant to the original question
+It interacts with IBM watsonX AI to analyze the relationship between the answer and its source documents, producing a structured veriﬁcationreport.
+How it works
+1. Initializing the veriﬁcation model
+The VerificationAgent initializes the IBM watsonX ModelInference with a predeﬁned conﬁguration:
+self.model = ModelInference(    model_id="ibm/granite-3-8b-instruct",     credentials=credentials,    project_id="skills-network",    params={        "max_tokens": 200,    # Controls response length        "temperature": 0.0    # Removes randomness for consistency    })
+2/23/26, 6:45 PM about:blank
+about:blank 17/26
+
+
+===== PAGE 18 =====
+          
+                                                          
+        
+A low temperature (0.0) ensures that responses remain consistent and deterministic.The model is speciﬁcally tuned for veriﬁcation and validation tasks.
+2. Constructing a veriﬁcation prompt
+To ensure structured validation, the agent formulates a prompt that asks the model to:
+Conﬁrm factual support for the generated answerList unsupported claims or contradictions if foundDetermine whether the answer is relevant to the question
+def generate_prompt(self, answer: str, context: str) -> str:    prompt = f"""    You are an AI assistant designed to verify the accuracy and relevance of answers based on the provided context.    **Instructions:**    - Verify the following answer against the provided context.    - Check for:      1. Direct/indirect factual support (YES/NO)      2. Unsupported claims (list any if present)      3. Contradictions (list any if present)      4. Relevance to the question (YES/NO)    - Provide additional details where relevant.    - Respond in the exact format below.    **Format:**    Supported: YES/NO    Unsupported Claims: [item1, item2, ...]    Contradictions: [item1, item2, ...]    Relevant: YES/NO    Additional Details: [Any extra information]    **Answer:** {answer}    **Context:**    {context}    **Respond ONLY with the above format.**    """    return prompt
+          
+                                                          
+        
+This ensures that the AI model follows a structured output format for easy parsing.The AI must strictly adhere to the given labels (YES/NO, lists, or additional explanations).
+3. Executing the veriﬁcation check
+Once the prompt is generated, the agent combines retrieved document content and queries the AI model:
+context = "\n\n".join([doc.page_content for doc in documents])prompt = self.generate_prompt(answer, context)
+          
+                                                          
+        
+Then, the LLM is called to analyze the context and verify the answer:
+response = self.model.chat(    messages=[        {            "role": "user",            "content": prompt        }    ]
+2/23/26, 6:45 PM about:blank
+about:blank 18/26
+
+
+===== PAGE 19 =====
+)
+          
+                                                          
+        
+The AI model checks whether the answer is properly supported by the given documentsIf the API call fails, the system defaults to "NO" for support and relevance to prevent false positives
+4. Parsing the AI response
+Once the AI generates a veriﬁcation report, it is parsed into a structured dictionary:
+def parse_verification_response(self, response_text: str) -> Dict:    lines = response_text.split('\n')    verification = {}    for line in lines:        if ':' in line:            key, value = line.split(':', 1)            key = key.strip().capitalize()            value = value.strip()            if key in {"Supported", "Unsupported claims", "Contradictions", "Relevant", "Additional details"}:                if key in {"Unsupported claims", "Contradictions"}:                    if value.startswith('[') and value.endswith(']'):                        items = value[1:-1].split(',')                        items = [item.strip().strip('"').strip("'") for item in items if item.strip()]                        verification[key] = items                    else:                        verification[key] = []                elif key == "Additional details":                    verification[key] = value                else:                    verification[key] = value.upper()
+          
+                                                          
+        
+This function extracts structured information from the AI's raw response.Lists unsupported claims and contradictions separately for clarity.Defaults to "NO" if a ﬁeld is missing or not formatted correctly.
+5. Formatting the veriﬁcation report
+The parsed veriﬁcation response is then formatted into a readable report:
+def format_verification_report(self, verification: Dict) -> str:    supported = verification.get("Supported", "NO")    unsupported_claims = verification.get("Unsupported Claims", [])    contradictions = verification.get("Contradictions", [])    relevant = verification.get("Relevant", "NO")    additional_details = verification.get("Additional Details", "")    report = f"**Supported:** {supported}\n"    if unsupported_claims:        report += f"**Unsupported Claims:** {', '.join(unsupported_claims)}\n"    else:        report += f"**Unsupported Claims:** None\n"    if contradictions:        report += f"**Contradictions:** {', '.join(contradictions)}\n"    else:        report += f"**Contradictions:** None\n"    report += f"**Relevant:** {relevant}\n"    if additional_details:        report += f"**Additional Details:** {additional_details}\n"    else:        report += f"**Additional Details:** None\n"    return report
+          
+                                    
+2/23/26, 6:45 PM about:blank
+about:blank 19/26
+
+
+===== PAGE 20 =====
+                      
+        
+The veriﬁcation results are formatted for easy interpretation.If no unsupported claims or contradictions are found, "None" is displayed.
+Hybrid retriever: combining BM25 and vector search for optimaldocument retrieval
+The RetrieverBuilder class implements a hybrid retrieval system by combining:
+1. BM25 (Lexical Search): Traditional keyword-based retrieval2. Vector Search (Embedding-based): Semantic retrieval using embeddings
+This combination enhances the accuracy of RAG by leveraging the strengths of both approaches.
+Why use a hybrid retriever?
+Improves recall: Captures both exact keyword matches and semantically similar contentBalances precision & relevance: BM25 retrieves highly precise keyword matches, while vector retrieval ﬁnds related conceptsHandles misspellings & variations: Vector embeddings allow for fuzzy matching beyond exact keyword searchesOptimized for multi-agent systems: Ensures robust document retrieval before passing data to AI agents
+Why is this is essential for RAG?
+Ensures high-quality document retrieval for multi-agent research workﬂowsImproves AI response accuracy by providing both keyword-based and semantic matchesEnhances retrieval diversity, ensuring that no relevant document is overlooked
+With hybrid retrieval, the system achieves a balance between precision and recall, ensuring that AI-generated responses are grounded in the mostrelevant information.
+How the hybrid retriever works
+Click the button below to open builder.py:
+Open builder.py in IDE
+Then, click the solution below and copy-paste the code into builder.py
+Click for the solution
+1. Initializing watsonX embeddings
+The retriever initializes IBM watsonX embeddings to enable semantic vector retrieval:
+embed_params = {    EmbedTextParamsMetaNames.TRUNCATE_INPUT_TOKENS: 3,    EmbedTextParamsMetaNames.RETURN_OPTIONS: {"input_text": True},}watsonx_embedding = WatsonxEmbeddings(    model_id="ibm/slate-125m-english-rtrvr-v2",    url="https://us-south.ml.cloud.ibm.com",    project_id="skills-network",    params=embed_params)self.embeddings = watsonx_embedding
+          
+                                                          
+        
+watsonX converts documents into dense vector embeddings.These embeddings are later used for semantic similarity search.
+2. Building the hybrid retriever
+2/23/26, 6:45 PM about:blank
+about:blank 20/26
+
+
+===== PAGE 21 =====
+The build_hybrid_retriever() method constructs a dual-mode retriever using BM25 and vector-based retrieval.
+Step 1: Creating a vector store with ChromaDB
+vector_store = Chroma.from_documents(    documents=docs,    embedding=self.embeddings,    persist_directory=settings.CHROMA_DB_PATH)
+          
+                                                          
+        
+Stores document embeddings using ChromaDBEnables fast vector-based similarity search
+Step 2: Initializing BM25 retriever
+bm25 = BM25Retriever.from_documents(docs)
+          
+                                                          
+        
+Uses term frequency-inverse document frequency (TF-IDF) scoringRanks documents based on keyword relevance
+Step 3: Creating the vector retriever
+vector_retriever = vector_store.as_retriever(search_kwargs={"k": settings.VECTOR_SEARCH_K})
+          
+                                                          
+        
+Retrieves documents based on vector similarityReturns top-k most relevant results
+Step 4: Combining both retrievers
+hybrid_retriever = EnsembleRetriever(    retrievers=[bm25, vector_retriever],    weights=settings.HYBRID_RETRIEVER_WEIGHTS)
+          
+                                                          
+        
+Merges BM25 and vector retrieval results into a single ranked listUses HYBRID_RETRIEVER_WEIGHTS to adjust the importance of lexical vs. vector search
+Deﬁning the main logic of the application
+2/23/26, 6:45 PM about:blank
+about:blank 21/26
+
+
+===== PAGE 22 =====
+In this step, we will deﬁne the main logic of the application in app.py, which integrates all the components of the MAS. To get started, click thebutton below to open app.py.
+Open app.py in IDE
+Then, click the solution below and copy-paste the code into app.py
+Click for the solution
+In this section, we will break down the app.py ﬁle to understand its components and how it connects the DocChat backend to a user-friendlyGradio interface. This ﬁle allows users to interact with the DocChat system by uploading document(s), then having a Q&A session about thedocument(s).
+Why use Gradio?
+Gradio is a powerful Python library for building web-based interfaces for machine learning and AI models. While we provide a simple Gradio-based interface to start with, customizing the interface further is beyond the scope of this project. You are welcome to explore more advancedGradio features to enhance the user experience.
+DocChat application: Bringing RAG-based question answering to life
+The app.py script serves as the main entry point for DocChat, a multi-agent RAG (retrieval-augmented generation) system powered byGradio, LangGraph, and IBM watsonX AI. It provides a user-friendly interface for uploading documents, submitting queries, and retrievingAI-generated answers along with veriﬁcation reports.
+How the application works
+The app follows a structured workﬂow:
+1. Users upload documents or select a predeﬁned example.2. The hybrid retriever extracts relevant document chunks.3. The multi-agent system (LangGraph) processes the query.4. The AI generates an answer & a veriﬁcation report.5. The response is displayed in the Gradio interface.
+Key components in app.py
+1. Predeﬁned example data
+The application provides example questions and documents for demonstration:
+EXAMPLES = {    "Google 2024 Environmental Report": {        "question": "Retrieve the data center PUE efficiency values in Singapore...",        "file_paths": ["examples/google-2024-environmental-report.pdf"]      },    "DeepSeek-R1 Technical Report": {        "question": "Summarize DeepSeek-R1 model's performance...",        "file_paths": ["examples/DeepSeek Technical Report.pdf"]    }}
+          
+                                                          
+        
+Users can load these examples instead of manually uploading documents.
+2. Initializing core components
+The script initializes the three core components responsible for document processing, retrieval, and query handling:
+processor = DocumentProcessor()retriever_builder = RetrieverBuilder()workflow = AgentWorkflow()
+2/23/26, 6:45 PM about:blank
+about:blank 22/26
+
+
+===== PAGE 23 =====
+          
+                                                          
+        
+DocumentProcessor: Extracts structured content from uploaded ﬁlesRetrieverBuilder: Constructs a hybrid retrieval system (BM25 + Vector Search)AgentWorkﬂow: Orchestrates the multi-agent processing pipeline using LangGraph
+3. Creating the Gradio interface
+The app is built using Gradio Blocks, which provides a clean, interactive UI:
+with gr.Blocks(theme=gr.themes.Citrus(), title="DocChat 🐥 ", css=css, js=js) as demo:
+    gr.Markdown("## DocChat: powered by Docling 🐥  and LangGraph", elem_classes="subtitle")
+    gr.Markdown(" 📤  Upload your document(s), enter your query then press Submit 📝 ", elem_classes="text")
+          
+                                                          
+        
+Uses Markdown descriptions to guide usersImplements custom CSS & JavaScript for enhanced styling
+UI elements
+Component Purpose
+gr.Files() Allows users to upload documents
+gr.Textbox() Accepts user queries
+gr.Button("Submit 🚀 ") Processes the request and retrieves results
+gr.Dropdown() Lets users select predeﬁned example questions
+gr.Button("Load Example 🛠 ") Loads the selected example into the UI
+gr.Textbox(interactive=False)Displays the AI-generated answer and veriﬁcation report
+gr.Markdown() Provides instructions and UI labels
+4. Managing document caching & retrieval
+To avoid reprocessing unchanged documents, the app maintains a session state:
+session_state = gr.State({    "file_hashes": frozenset(),    "retriever": None})
+          
+                                                          
+        
+When users submit a query, the system checks if the uploaded documents have changed:
+current_hashes = _get_file_hashes(uploaded_files)if state["retriever"] is None or current_hashes != state["file_hashes"]:    logger.info("Processing new/changed documents...")    chunks = processor.process(uploaded_files)    retriever = retriever_builder.build_hybrid_retriever(chunks)
+2/23/26, 6:45 PM about:blank
+about:blank 23/26
+
+
+===== PAGE 24 =====
+    state.update({        "file_hashes": current_hashes,        "retriever": retriever    })
+          
+                                                          
+        
+If documents have not changed, the existing retriever will be reused.If documents have changed, the system reprocesses them and updates the retriever.
+5. Processing queries with the multi-agent workﬂow
+Once the retriever is ready, the LangGraph-based agent system processes the query:
+result = workflow.full_pipeline(    question=question_text,    retriever=state["retriever"])
+          
+                                                          
+        
+The relevance checker determines if the question can be answered.The research agent generates a response using retrieved documents.The veriﬁcation agent validates the response and ﬂags inconsistencies.
+Finally, the AI-generated answer and veriﬁcation report are displayed in the UI.
+6. File hashing for efﬁcient processing
+To prevent redundant processing, ﬁle contents are hashed using SHA-256:
+def _get_file_hashes(uploaded_files: List) -> frozenset:    """Generate SHA-256 hashes for uploaded files."""    hashes = set()    for file in uploaded_files:        with open(file.name, "rb") as f:            hashes.add(hashlib.sha256(f.read()).hexdigest())    return frozenset(hashes)
+          
+                                                          
+        
+This ensures that the same document is not processed multiple times unnecessarily.
+7. Launching the application
+The Gradio app is deployed locally:
+demo.launch(server_name="127.0.0.1", server_port=5000, share=True)
+          
+                                                          
+        
+2/23/26, 6:45 PM about:blank
+about:blank 24/26
+
+
+===== PAGE 25 =====
+Runs on localhost (127.0.0.1) at port 5000.The share=True ﬂag allows external users to test the application.
+Congratulations on completing the implementation of app.py! You've now built a functional interface for the DocChat app, enabling users to chatwith uploaded document(s) through a seamless and user-friendly Gradio interface. In the next step, we will launch the application and test it out!
+Launching the application
+Step 1: Set up the ﬁles
+Return to the terminal and verify that the virtual environment venv label appears at the start of the line. This means that you are in the venvenvironment that you just created. Next, run the following command to pull the complete code of the application.
+git reset --hardgit checkout 2-finalgit pull
+          
+                                                                                                
+        
+Step 2: Run the Gradio app in the terminal
+python app.py
+          
+                                                                                                
+        
+Note: After it runs successfully, you will see a message similar to the following example in the terminal:
+Step 3: Congrats! You can now launch the web application
+Since the web application is hosted locally on port 5000, click the following button to view the application you've developed.
+Web Application
+Note: If this "Web Application" button does not work, follow the following picture instructions to launch the application.
+Once you launch your application. A window opens, and you should be able to see the application view similar to the following example:
+Upload an image and test out the application! After you press the Analyze button, it takes around 20-30 seconds for the dietary crew (our multi-agent system) to analyze the uploaded image and provide output according to the selected workﬂow. If the application fails, refresh it and tryagain.
+To stop execution of app.py in addition to closing the application tab, press Ctrl+C in the terminal.
+Conclusion and next steps
+Conclusion
+Congratulations on completing the DocChat project!
+2/23/26, 6:45 PM about:blank
+about:blank 25/26
+
+
+===== PAGE 26 =====
+By building this application, you have successfully explored the power of multi-agent retrieval-augmented generation (RAG) usingLangGraph, Docling, watsonX AI, and ChromaDB. This project integrates multiple components—document processing, hybrid retrieval,structured AI workﬂows, and veriﬁcation agents—into a seamless, interactive AI-driven application.
+With the Gradio-powered UI, users can intuitively upload documents, ask complex questions, and receive fact-checked, AI-generatedresponses in real time. This marks the culmination of combining retrieval techniques, structured AI interactions, and LLM-based responsegeneration into a production-ready system.
+What you can do next
+Now that you've built the core system, here are some next steps to further enhance your project:
+Try different embedding models: Experiment with OpenAI, Hugging Face, or custom-trained embeddings to compare retrievalperformance
+Enhance the RAG pipeline: Improve the retriever's ranking logic, adjust retrieval weights, or add post-processing for better answerformulation
+Implement Guardrails & AI trust mechanisms: Use Llama Guard, AI moderation tools, or manual review processes to ensureresponsible AI usage
+Optimize the multi-agent workﬂow: Tune veriﬁcation heuristics, introduce feedback loops, or implement self-improving AIresponses
+Scale & deploy the app: Deploy DocChat on a cloud service (e.g., Hugging Face Spaces, AWS, or IBM Cloud) to make it widelyaccessible
+Customize the UI: Modify the Gradio interface to improve user experience, add chat history tracking, or enable documentannotations.
+Final thoughts
+This project demonstrates how advanced AI retrieval techniques, multi-agent collaboration, and structured workﬂows can be combined tobuild real-world, AI-driven applications. Whether you're enhancing business intelligence, legal document analysis, or research assistance,this framework provides a solid foundation for creating intelligent document retrieval systems.
+Keep experimenting, pushing boundaries, and expanding your AI capabilities—there's so much more to explore!
+Author(s)
+Hailey Quach
+Other Contributor(s)
+Ricky ShiWojciech "Victor" Fulmyk
+2/23/26, 6:45 PM about:blank
+about:blank 26/26
